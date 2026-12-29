@@ -12,7 +12,7 @@ Koran-App zum Lesen, Verstehen und Auswendiglernen, auf Deutsch und Englisch. St
 - `data/` JSON, mit gzip gepackt (außer `meta.json`)
 
 ## Quellen
-- Korantext und Schriften: König-Fahd-Komplex, Medina. Übersetzungen: Frank Bubenheim und Nadeem Elyas, Saheeh International. Al-Fatiha und die Suren 29 bis 114 zusätzlich in eigener Übersetzung von Claude, nicht von Gelehrten geprüft.
+- Korantext und Schriften: König-Fahd-Komplex, Medina. Übersetzungen: Frank Bubenheim und Nadeem Elyas, Saheeh International. Al-Fatiha und die Suren 26 bis 114 zusätzlich in eigener Übersetzung von Claude, nicht von Gelehrten geprüft.
 - Tafsire und Hadithe werden in der App automatisch mit dem freien Google-Übersetzer übersetzt (inoffizielle Schnittstelle, ohne Schlüssel)
 - Datensätze: fawazahmed0/quran-api, fawazahmed0/hadith-api, spa5k/tafsir_api, alquran.cloud, quran.com, Quranic Arabic Corpus
 - Rezitationen werden von everyayah.com und mp3quran.net geladen und liegen nicht in diesem Repository.
