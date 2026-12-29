@@ -23,7 +23,7 @@ for (const l of ['py', 'cpp', 'lua', 'web'].filter(l => arg.includes(l))) {
   console.log(`\n${l}: ${lv.length} Level, davon ${lv.filter(v => v.pr).length} Prüfungen`);
   const schlange = [...lv]; await Promise.all(seiten.map(async page => { for (let v; (v = schlange.shift());) {
     const P = []; if (ids.has(v.id)) P.push('ID doppelt'); ids.add(v.id); if (!v.l || !v.a || !v.start) P.push('Auftrag, Start oder Lösung fehlt'); if (!v.pr && (!v.demo || !v.n || !v.text)) P.push('Beispiel, Frage oder Text fehlt'); if (v.pr && !v.schritte) P.push('Schritte fehlen'); if (!v.tipps) P.push('kein Tipp'); for (const [ok, n, w, f] of v.f) if (ok !== 1 || n < 2 || !w) P.push('Frage kaputt: ' + f); if (/[—–]/.test(v.text)) P.push('Gedankenstrich');
-    if (nur && !new RegExp(nur).test(v.id)) continue; const t0 = Date.now(), h = hash(motor[l] + v.roh); if (!P.length && merk[v.id] === h && !(opt('bild') && v.art !== 'text' && v.szene !== 'konsole' && !soll[v.id]?.bild) && !nur) { gut++; alt++; continue; }
+    if (nur && !new RegExp(nur).test(v.id)) continue; const t0 = Date.now(), h = hash(motor[l] + v.roh); if (!P.length && merk[v.id] === h && !(opt('schreib') && l !== 'web' && ['text', 'html'].includes(v.art) && !soll[v.id]?.aus) && !(opt('bild') && v.art !== 'text' && v.szene !== 'konsole' && !soll[v.id]?.bild) && !nur) { gut++; alt++; continue; }
     const r = await page.evaluate(async ({ id, bild }) => {
       const v = A.id[id], P = [], o = { P }, basis = { lang: v.lang, welt: v.lang === 'lua' ? K.weltart(v.art, v.loesung || '') : undefined }, text = ['text', 'html', 'bild'].includes(v.art), std = v.art === 'roblox' ? 150 : v.art === 'turtle' ? 40 : 90;
       if (v.demo && v.lang !== 'web') { const e = await K.teste({ ...basis, src: v.demo, welt: v.lang === 'lua' ? K.weltart(v.art, v.demo) : undefined, inputs: Array(20).fill('7'), echo: true, scen: text ? undefined : { frames: std }, anfragen: v.art === 'flask' ? [{ url: '/' }] : undefined }); if (e.err) P.push('BEISPIEL: ' + e.err + ' Z' + e.line); o.demoAus = e.out?.slice(0, 3000); if (!text && v.art !== 'flask' && !(e.frames?.length > (v.art === 'turtle' ? 0 : 1))) P.push('BEISPIEL zeigt nichts'); }
@@ -34,7 +34,7 @@ for (const l of ['py', 'cpp', 'lua', 'web'].filter(l => arg.includes(l))) {
       const s = await K.pruefe(v, v.start ?? ''); if (s.R.every(r => r.ok)) P.push('STARTCODE besteht schon'); o.n = e.R.length;
       return o;
     }, { id: v.id });
-    P.push(...r.P); if (r.aus) soll[v.id] = { ...soll[v.id], aus: r.aus }; if (opt('zeig')) console.log(`--- ${v.id}\n${r.demoAus ?? ''}\n>>>\n${r.aus?.join('\n~~\n') ?? ''}`);
+    P.push(...r.P); if (r.aus && !opt('schreib') && JSON.stringify(soll[v.id]?.aus) !== JSON.stringify(r.aus)) P.push('soll.json passt nicht zur Lösung, mit --schreib neu schreiben'); if (r.aus) soll[v.id] = { ...soll[v.id], aus: r.aus }; if (opt('zeig')) console.log(`--- ${v.id}\n${r.demoAus ?? ''}\n>>>\n${r.aus?.join('\n~~\n') ?? ''}`);
     if (opt('bild') && v.szene === 'konsole') { const t = (await page.evaluate(async id => (await K.webtest(A.id[id].loesung, [])).log, v.id)).trim(); const b = soll[v.id]?.bild; if (b && fs.existsSync(path.join(wurzel, 'bild', b))) fs.unlinkSync(path.join(wurzel, 'bild', b)); soll[v.id] = { aus: [t] }; } // nichts zu sehen, nur Konsole
     else if (opt('bild') && !['text'].includes(v.art) && !P.length || opt('foto')) await foto(page, v);
     if (P.length) { schlecht++; console.log(`✗ ${v.id} (${Date.now() - t0} ms)`); for (const p of P) console.log('    ' + p); } else { gut++; merk[v.id] = h; if (Date.now() - t0 > 15000) console.log(`  langsam: ${v.id} ${Date.now() - t0} ms`); if (nur) console.log(`✓ ${v.id} (${Date.now() - t0} ms)`); }
@@ -54,4 +54,6 @@ async function foto(page, v) {
   fs.writeFileSync(path.join(wurzel, 'bild', n), Buffer.from(w, 'base64')); soll[v.id] = { ...soll[v.id], bild: n };
 }
 if (opt('schreib') || opt('bild')) { if (!nur && ['py', 'cpp', 'lua', 'web'].every(l => arg.includes(l))) { for (const k of Object.keys(soll)) if (!ids.has(k)) delete soll[k]; const da = new Set(Object.values(soll).map(s => s.bild)); for (const f of fs.readdirSync(path.join(wurzel, 'bild'))) if (!da.has(f)) fs.unlinkSync(path.join(wurzel, 'bild', f)); } fs.writeFileSync(sf, JSON.stringify(soll)); }
+// Jedes Level braucht etwas zum Vergleichen: Ausgabe oder Bild
+if (!nur) for (const id of ids) { const s = soll[id]; if (!s?.aus?.some(a => a.trim()) && !(s?.bild && fs.existsSync(path.join(wurzel, 'bild', s.bild)))) { schlecht++; console.log('✗ ohne Soll-Ausgabe und ohne Bild: ' + id); } }
 fs.writeFileSync(mf, JSON.stringify(merk)); console.log(`\n${gut} in Ordnung (${alt} unverändert), ${schlecht} mit Fehlern`); await br.close(); srv.close(); process.exit(schlecht ? 1 : 0);

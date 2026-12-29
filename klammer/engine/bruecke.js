@@ -8,12 +8,13 @@ export class Bruecke {
     this.o = opt; this.test = !!opt.test; this.i = opt.sab ? new Int32Array(opt.sab) : null; this.b = opt.sab ? new Uint8Array(opt.sab) : null;
     this.out = ''; this.frames = []; this.n = 0; this.t0 = performance.now(); this.now = 0; this.last = this.t0; this.fps = 60; this.inputs = [...(opt.inputs || [])]; this.pressBase = this.i ? this.i.slice(S.PRESS, S.PRESS + 400) : null; this.click = this.i ? [this.i[S.CL], this.i[S.CR]] : [0, 0];
     this.look = this.i ? [this.i[S.LX], this.i[S.LY]] : [0, 0]; this.wheel = this.i ? this.i[S.WHEEL] : 0; this.edge = new Set(); this.downPrev = new Set(); this.up = new Set(); this.buf = ''; this.lastFlush = 0; this.clicked = [0, 0]; this.dLook = [0, 0]; this.dWheel = 0;
-    this.scen = opt.scen || { frames: 90 }; this.htmlOut = null; this.clock0 = Date.now(); this.lines = 0;
+    this.scen = opt.scen || { frames: 90 }; this.htmlOut = null; this.clock0 = Date.now(); this.lines = 0; this.frei = 60; this.lastW = 0;
     if (this.i) { this.i[S.EVR] = this.i[S.EVW]; }
   }
+  /** Die ersten Ausgaben gehen sofort raus, erst bei einer Flut wird gebündelt. */
   write(s, err) {
     this.out += s; if (this.test) { if (this.out.length > (this.out.startsWith('P3') ? 9e6 : 400000)) throw new Halt(); return; }
-    this.buf += (err ? '\x02' + s + '\x03' : s); const t = performance.now(); if (t - this.lastFlush > 40 || this.buf.length > 4000) this.flush();
+    this.buf += (err ? '\x02' + s + '\x03' : s); const t = performance.now(); this.frei = Math.min(60, this.frei + (t - this.lastW) * .06); this.lastW = t; if (this.frei >= 1 || t - this.lastFlush > 40 || this.buf.length > 4000) { this.frei--; this.flush(); }
     if (this.out.length > 9e6) { this.flush(); postMessage({ t: 'zuviel' }); throw new Halt(); }
   }
   flush() { if (this.buf) { postMessage({ t: 'out', s: this.buf }); this.buf = ''; } this.lastFlush = performance.now(); }
