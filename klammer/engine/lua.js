@@ -1,5 +1,7 @@
 // Luau: die echte Roblox-Sprache (VM in WebAssembly) mit nachgebauter Roblox-Umgebung aus roblox.luau.
 import { Bruecke, Halt } from './bruecke.js';
+// Die VM wurde für Seiten gebaut und verweigert sonst Worker, obwohl sie hier genauso läuft.
+globalThis.window = globalThis; Object.defineProperty(globalThis, 'WorkerGlobalScope', { value: undefined, configurable: true, writable: true });
 let Mod, prelude; const boot = (async () => { const [m, p] = await Promise.all([import('../vendor/luau-web.js'), fetch(new URL('./roblox.luau', import.meta.url)).then(r => r.text())]); Mod = m; prelude = p; const s = await m.LuauState.createAsync(); s.destroy(); })();
 boot.then(() => postMessage({ t: 'bereit' }), e => postMessage({ t: 'kaputt', s: String(e.message || e) }));
 const store = {};

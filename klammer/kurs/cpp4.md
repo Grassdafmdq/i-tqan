@@ -1666,7 +1666,7 @@ Vec himmel(Vec r) {
     double t = max(0.0, r.y);
     Vec f = Vec{0.92, 0.9, 0.86} * (1 - t) + Vec{0.25, 0.45, 0.8} * t;
     double s = punkt(r, SONNE);
-    if (s > 0.98) f = f + Vec{1, 0.82, 0.6} * 14;  // die Sonne selbst, sehr hell
+    if (s > 0.92) f = f + Vec{1, 0.82, 0.6} * 3.6;  // die Sonne selbst, sehr hell
     return f;
 }
 
@@ -1708,7 +1708,7 @@ Vec verfolge(Vec start, Vec r) {
 }
 
 int main() {
-    int b = 320, h = 180, strahlen = 48;
+    int b = 320, h = 180, strahlen = 64;
     Vec auge = {0.6, 1.7, 7.2}, ziel = {0, 0.75, 0};
     Vec vor = norm(ziel - auge), rechts = norm(kreuz(vor, {0, 1, 0})), hoch = kreuz(rechts, vor);
     cout << "P3\n" << b << " " << h << "\n255\n";
