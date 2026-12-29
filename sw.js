@@ -1,6 +1,6 @@
 // Offline: app files network first, data and fonts cache first, verse recordings kept after the first listen.
-const V = 'itqan-app-1', DATA = 'itqan-data-1', AUDIO = 'itqan-audio'; // raise DATA when files in data/ or fonts/ change
-const APP = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'data/meta.json', 'icon-192.png', 'icon-512.png', ...['app', 'core', 'ui', 'verse', 'lesson', 'match', 'voice', 'words', 'player', 'plan', 'reciters', 'pwa'].map(f => `js/${f}.js`)];
+const V = 'itqan-app-2', DATA = 'itqan-data-1', AUDIO = 'itqan-audio'; // raise DATA when files in data/ or fonts/ change
+const APP = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'data/meta.json', 'icon-192.png', 'icon-512.png', ...['app', 'core', 'ui', 'verse', 'lesson', 'match', 'voice', 'words', 'player', 'plan', 'reciters', 'pwa', 'mark'].map(f => `js/${f}.js`)];
 const BASE = ['fonts/hafs.woff2', 'fonts/readex-latin.woff2', 'fonts/readex-ext.woff2', 'fonts/naskh.woff2', 'data/roots.json.gz', 'data/timing.json.gz', ...Array.from({ length: 16 }, (_, i) => `data/q/${i}.json.gz`), ...Array.from({ length: 6 }, (_, i) => `data/w/${i}.json.gz`), 'data/t/0.json.gz', 'data/t/1.json.gz'];
 self.addEventListener('install', e => e.waitUntil((async () => {
   await (await caches.open(V)).addAll(APP.map(u => new Request(u, { cache: 'reload' }))); const c = await caches.open(DATA);

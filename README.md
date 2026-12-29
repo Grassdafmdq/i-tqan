@@ -7,7 +7,7 @@ Koran-App zum Lesen, Verstehen und Auswendiglernen, auf Deutsch und Englisch. St
 
 ## Aufbau
 - `js/core.js` Daten, Speicher, Lernplan · `js/app.js` Ansichten · `js/verse.js` Versseite · `js/lesson.js` Lektionen · `js/plan.js` Tagesplan und Khatma
-- `js/words.js` Wort für Wort, Tadschwid · `js/player.js` Rezitation, Hör-Schleife · `js/reciters.js` Liste der Rezitatoren · `js/match.js`, `js/voice.js` Vorsagen
+- `js/words.js` Wort für Wort, Tadschwid · `js/player.js` Rezitation, Hör-Schleife · `js/reciters.js` Liste der Rezitatoren · `js/mark.js` mitlaufende Wort-Markierung (Zeiten in `data/ws/`) · `js/match.js`, `js/voice.js` Vorsagen
 - `js/pwa.js`, `sw.js` Installation und Offline-Betrieb. Bei Änderungen in `data/` oder `fonts/` die Nummer von `DATA` in beiden Dateien erhöhen.
 - `data/` JSON, mit gzip gepackt (außer `meta.json`)
 
@@ -15,6 +15,7 @@ Koran-App zum Lesen, Verstehen und Auswendiglernen, auf Deutsch und Englisch. St
 - Korantext und Schriften: König-Fahd-Komplex, Medina. Übersetzungen: Frank Bubenheim und Nadeem Elyas, Saheeh International. Al-Fatiha und Dschuzʾ 29 und 30 zusätzlich in eigener Übersetzung von Claude, nicht von Gelehrten geprüft.
 - Datensätze: fawazahmed0/quran-api, fawazahmed0/hadith-api, spa5k/tafsir_api, alquran.cloud, quran.com, Quranic Arabic Corpus
 - Rezitationen werden von everyayah.com und mp3quran.net geladen und liegen nicht in diesem Repository.
+- Wort-Zeitmarken: [cpfair/quran-align](https://github.com/cpfair/quran-align), Lizenz CC BY 4.0, für diese App umgeformt
 - Schriften Readex Pro und Noto Naskh Arabic: SIL Open Font License
 
 Die Rechte an Texten, Übersetzungen, Tafsiren und Aufnahmen liegen bei ihren Urhebern.

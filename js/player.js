@@ -2,6 +2,7 @@
 import { S, L, $, $$, esc, save, sName, surah, json } from './core.js';
 import { ic, toast, sheet, closeSheet } from './ui.js';
 import { GROUPS, rec, timed, verseUrl, surahUrl } from './reciters.js';
+import { mark, unmark } from './mark.js';
 
 export const recName = (id = S.set.rec) => rec(id)[1];
 export const recSelect = (id = 'rc') => `<select id="${id}" aria-label="${L('Rezitator', 'Reciter')}">${GROUPS.map(g => `<optgroup label="${L(g[0], g[1])}">${g[2].map(r => `<option value="${r[0]}" ${r === rec(S.set.rec) ? 'selected' : ''}>${esc(r[1])}</option>`).join('')}</optgroup>`).join('')}</select>`;
@@ -14,9 +15,10 @@ async function one(el, s, a, rate = 1, flow = false) {
   const r = rec(S.set.rec);
   if (!timed(r)) {
     if (a < surah(s)[4]) { pre = new Audio(); pre.preload = 'auto'; pre.src = verseUrl(r, s, a + 1); }
-    await say(el, verseUrl(r, s, a), rate); return el.duration / rate * 1000;
+    const done = say(el, verseUrl(r, s, a), rate); mark(el, r[0], s, a); await done; return el.duration / rate * 1000;
   }
   const T = (await json('data/timing.json'))[r[0]][s], t0 = T[a * 2 - 2] / 1000, t1 = T[a * 2 - 1] / 1000, src = surahUrl(r, s); if (el !== au) return 0;
+  mark(el, r[0], s, a, t0, (t1 - t0) * 1000);
   await new Promise((ok, no) => {
     let id; const end = e => { clearInterval(id); e ? no(e) : ok(); };
     const go = () => { if (el !== au) return end(); if (Math.abs(el.currentTime - t0) > (flow && a > 1 ? 1.5 : .05) || el.ended) el.currentTime = t0; el.playbackRate = rate; el.play().catch(e => el === au && end(e));
@@ -37,7 +39,7 @@ export async function play(s, a, b, to = a, on) {
   catch { if (my === run) { stopAudio(); lost(); } }
 }
 export function stopAudio() {
-  run++; au?.pause(); const b = btn; au = btn = null; $('#dock').hidden = true; document.body.classList.remove('dock');
+  run++; au?.pause(); unmark(); const b = btn; au = btn = null; $('#dock').hidden = true; document.body.classList.remove('dock');
   if (b) { const x = b.querySelector('svg'); if (x) x.outerHTML = ic('play'); b.removeAttribute('aria-pressed'); b.on?.(0); }
 }
 /** marks and centres the verse that is being recited */
@@ -68,7 +70,7 @@ export async function loop(s, a, b) {
     for (let k = 1; !o.all || k <= o.all; k++) for (let v = a; v <= b; v++) { follow(v);
       for (let i = 1; i <= o.each; i++) {
         $('#dt').textContent = `${sName(s)} ${s}:${v}`; $('#ds').textContent = L(`Zuhören, ${i} von ${o.each}`, `Listen, ${i} of ${o.each}`) + (o.all !== 1 ? L(`, Runde ${k}`, `, round ${k}`) : ''); d.classList.remove('you');
-        const len = await one(el, s, v, o.rate); if (my !== run) return;
+        const len = await one(el, s, v, o.rate); if (my !== run) return; unmark();
         if (o.gap) { $('#ds').textContent = L('Jetzt Sie: nachsprechen', 'Your turn: repeat'); d.classList.add('you'); await wait(len * o.gap + 400); if (my !== run) return; }
         $('#db').style.width = 100 * (++n % total || (o.all ? total : 0)) / total + '%';
       } }
