@@ -1,5 +1,5 @@
 // Verse page: tafsir, context, hadith, abrogation, readings.
-import { S, L, deOf, ownOf, loadOwn, makeOwn, $, $$, esc, META, rows, verses, surah, sName, sMean, translate, trError, segments, explain, save } from './core.js';
+import { S, L, deOf, ownOf, loadOwn, $, $$, esc, META, rows, verses, surah, sName, sMean, translate, trError, segments, save } from './core.js';
 import { ic, fail, wait, prose, toast, pick, arNum } from './ui.js';
 import { play, recSelect, stopAudio, loopSheet } from './player.js';
 import { wordTab } from './words.js';
@@ -11,32 +11,37 @@ export const bookName = k => { const b = BOOKS.find(b => b[0] === k); return L(b
 const HC = { bukhari: ['Sahih al-Buchari', 'Sahih al-Bukhari'], muslim: ['Sahih Muslim', 'Sahih Muslim'], abudawud: ['Sunan Abi Dawud', 'Sunan Abi Dawud'], tirmidhi: ['Dschamiʿ at-Tirmidhi', 'Jamiʿ at-Tirmidhi'], nasai: ['Sunan an-Nasaʾi', 'Sunan an-Nasaʾi'], ibnmajah: ['Sunan Ibn Madscha', 'Sunan Ibn Majah'], malik: ['Muwattaʾ Malik', 'Muwattaʾ Malik'] };
 export const RIW = { hafs: ['Hafs ʿan ʿAsim', 'Hafs'], shouba: ['Schuʿba ʿan ʿAsim', 'Shouba'], warsh: ['Warsch ʿan Nafiʿ', 'Warsh'], qaloon: ['Qalun ʿan Nafiʿ', 'Qaloon'], doori: ['ad-Duri ʿan Abi ʿAmr', 'Doori'], soosi: ['as-Susi ʿan Abi ʿAmr', 'Soosi'], bazzi: ['al-Bazzi ʿan Ibn Kathir', 'Bazzi'], qumbul: ['Qunbul ʿan Ibn Kathir', 'Qumbul'] };
 const to = () => S.set.lang === 'en' ? 'en' : 'de';
-const trLabel = () => to() === 'de' ? 'Ins Deutsche übersetzen' : 'Translate to English';
+// segments are translated one after the other, as soon as they come into view
+let queue = Promise.resolve();
+const seen = new IntersectionObserver(es => es.forEach(({ target: d, isIntersecting }) => { if (!isIntersecting) return; seen.unobserve(d); queue = queue.then(() => d.isConnected && d._tr()).catch(() => {}); }), { rootMargin: '250px' });
 export const ref = (s, a) => `${sName(s)} ${s}:${a}`;
 const range = r => r.b > r.a ? L(`Verse ${r.a}–${r.b}`, `verses ${r.a}–${r.b}`) : L(`Vers ${r.a}`, `verse ${r.a}`);
 
 /** renders source text in segments, each with its own translation */
-export function textBlock(el, text, lang, { first = 3 } = {}) {
+export function textBlock(el, text, lang, { first = 3, auto = true } = {}) {
   const segs = segments(text); let shown = 0;
   el.innerHTML = '<div class="segs"></div><p style="padding-top:12px"></p>'; const box = $('.segs', el), more = $('p', el);
-  const need = lang !== to();
-  async function tr(d, i, b) {
-    b.disabled = true; let t = $('.t', d); if (!t) { t = document.createElement('div'); t.className = 't'; t.lang = to(); d.append(t); }
-    t.textContent = L('Claude übersetzt …', 'Claude is translating …');
-    try { t.textContent = await translate(segs[i], to(), x => t.textContent = x); b.remove(); }
-    catch (e) { t.textContent = trError(e); b.disabled = false; throw e; }
+  const need = auto && lang !== to();
+  async function tr(d, i) {
+    let t = $('.t', d); if (!t) { t = document.createElement('div'); t.className = 't'; t.lang = to(); d.append(t); }
+    $('.tf', d)?.remove(); t.textContent = L('Wird übersetzt …', 'Translating …');
+    try { t.textContent = await translate(segs[i], to()); t.insertAdjacentHTML('beforeend', `<span class="note" style="display:block;padding-top:8px">${L('Automatisch übersetzt mit Google', 'Translated automatically by Google')}</span>`); }
+    catch (e) {
+      t.textContent = trError(e);
+      d.insertAdjacentHTML('beforeend', `<p class="tf"><button class="link">${L('Noch einmal versuchen', 'Try again')}</button> · <a class="link" target="_blank" rel="noopener" href="https://translate.google.com/?sl=auto&tl=${to()}&op=translate&text=${encodeURIComponent(segs[i].slice(0, 1200))}">${L('Im Google Übersetzer öffnen', 'Open in Google Translate')}</a></p>`);
+      $('.tf button', d).onclick = () => tr(d, i);
+    }
   }
   function add(n) {
     for (const end = Math.min(segs.length, shown + n); shown < end; shown++) {
       const d = document.createElement('div'), i = shown; d.className = 'seg';
-      d.innerHTML = `<div class="o ${lang === 'ar' ? 'arp' : ''}" lang="${lang}">${prose(segs[i])}</div>${need ? `<button class="link" style="justify-self:start">${trLabel()}</button>` : ''}`;
-      const b = $('button', d); if (b) b.onclick = () => tr(d, i, b).catch(() => {}); box.append(d);
+      d.innerHTML = `<div class="o ${lang === 'ar' ? 'arp' : ''}" lang="${lang}">${prose(segs[i])}</div>`;
+      box.append(d); if (need) { d._tr = () => tr(d, i); seen.observe(d); }
     }
     more.innerHTML = shown < segs.length ? `<button class="btn soft">${L('Weiterlesen', 'Read on')} (${segs.length - shown})</button>` : '';
     const m = $('button', more); if (m) m.onclick = () => add(5);
   }
   add(first);
-  return { all: async () => { for (const [i, d] of $$('.seg', box).entries()) { const b = $(':scope>button', d); if (b) await tr(d, i, b); } }, need };
 }
 const block = (host, text, lang, o) => { const d = document.createElement('div'); host.append(d); return textBlock(d, text, lang, o); };
 
@@ -50,17 +55,16 @@ async function tafsir(el, s, a, v) {
     if (k === 'mk') {
       const ar = (await rows('mka', s, a))[0]; x.innerHTML = `<div class="src"><h2>${L('Kurz erklärt', 'In short')}</h2><span class="mute small">al-Muchtasar fi t-Tafsir</span></div>`;
       if (v.md && to() === 'de') { const p = document.createElement('div'); p.className = 'seg'; p.innerHTML = `<p style="font-size:19px;max-width:62ch">${esc(v.md)}</p><p class="note">Deutsche Fassung von Claude aus der englischen Ausgabe, nicht redaktionell geprüft.</p>`; x.append(p); }
-      if (v.m) block(x, v.m, 'en'); if (ar) block(x, ar.t, 'ar'); return;
+      if (v.m) block(x, v.m, 'en', { auto: !(v.md && to() === 'de') }); if (ar) block(x, ar.t, 'ar'); return;
     }
     const r = await rows(k, s, a), lang = BOOKS.find(b => b[0] === k)[3];
     if (!r.length) { x.innerHTML = `<p class="note" style="padding:24px 0">${L('Dieses Werk hat zu diesem Vers keinen eigenen Eintrag.', 'This work has no separate entry for this verse.')}</p>`; return; }
     x.innerHTML = '';
     for (const g of r) {
       const h = document.createElement('div'); h.className = 'src'; h.innerHTML = `<h2>${esc(bookName(k))}, ${range(g)}</h2>`; x.append(h);
-      const t = block(x, g.t, lang);
-      if (t.need) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = L('Sichtbaren Text übersetzen', 'Translate visible text'); b.onclick = async () => { b.disabled = true; await t.all().catch(() => {}); b.disabled = false; }; h.append(b); }
+      block(x, g.t, lang);
     }
-    if (lang !== to()) x.insertAdjacentHTML('beforeend', `<p class="note" style="padding-top:14px">${L('Übersetzungen erstellt Claude beim Antippen. Sie helfen beim Verstehen, sind aber keine geprüfte Ausgabe; maßgeblich ist der Originaltext.', 'Claude makes the translations when you tap. They help understanding but are not a reviewed edition; the original text decides.')}</p>`);
+    if (lang !== to()) x.insertAdjacentHTML('beforeend', `<p class="note" style="padding-top:14px">${L('Übersetzt wird automatisch mit Google. Das hilft beim Verstehen, ist aber nicht geprüft und kann Fachbegriffe falsch wiedergeben; maßgeblich ist der Originaltext.', 'Translation is automatic, by Google. It helps understanding but is not reviewed and can get religious terms wrong; the original text decides.')}</p>`);
   } catch { x.innerHTML = fail(); }
 }
 async function context(el, s, a) {
@@ -76,16 +80,8 @@ async function hadith(el, s, a, v) {
   if (!r.length) { el.insertAdjacentHTML('beforeend', `<p style="padding-top:16px"><button class="btn soft">Ibn Kathir</button></p>`); $('button', el).onclick = () => { S.set.book = to() === 'en' ? 'ike' : 'ik'; save(); $('[data-t=tafsir]').click(); }; }
   for (const h of r) {
     const d = document.createElement('article'); d.className = 'hd';
-    d.innerHTML = `<div class="meta"><b>${esc(L(...HC[h.c]))}, Nr. ${h.n}</b><span class="mute small">${esc(h.bk)}</span></div>${h.g ? `<span class="mute small">${L('Einstufung', 'Grading')}: ${esc(h.g)}</span>` : ''}<div class="b"></div><details><summary>${L('Arabischer Text', 'Arabic text')}</summary><div class="arp">${esc(h.ar)}</div></details><div class="cx"><button class="link">${L('Kontext erklären', 'Explain the context')}</button></div>`;
+    d.innerHTML = `<div class="meta"><b>${esc(L(...HC[h.c]))}, Nr. ${h.n}</b><span class="mute small">${esc(h.bk)}</span></div>${h.g ? `<span class="mute small">${L('Einstufung', 'Grading')}: ${esc(h.g)}</span>` : ''}<div class="b"></div><details><summary>${L('Arabischer Text', 'Arabic text')}</summary><div class="arp">${esc(h.ar)}</div></details>`;
     el.append(d); block($('.b', d), h.e, 'en', { first: 9 });
-    $('.cx button', d).onclick = async e => {
-      const c = $('.cx', d); c.innerHTML = `<div class="taf">${L('Claude liest die Quellen …', 'Claude is reading the sources …')}</div>`; const out = $('.taf', c);
-      try {
-        const [w, k] = await Promise.all([rows('wae', s, a), rows('ike', s, a)]);
-        const t = await explain(`Explain in ${to() === 'de' ? 'German' : 'English'}, in 4 to 7 plain sentences, the context of the hadith below and how it relates to Quran ${s}:${a}. Use ONLY the sources given. If they do not say when or why something happened, say so. No rulings, no opinion of your own. Name the source for each point (al-Wahidi, Ibn Kathir or the hadith itself). No headings, no markdown.\n\nVERSE: ${v.en}\n\nHADITH (${h.c} ${h.n}): ${h.e.slice(0, 5000)}\n\nAL-WAHIDI: ${w.map(x => x.t).join('\n').slice(0, 5000) || 'no entry'}\n\nIBN KATHIR: ${k.map(x => x.t).join('\n').slice(0, 9000) || 'no entry'}`, x => out.textContent = x);
-        out.textContent = t; c.insertAdjacentHTML('beforeend', `<p class="note" style="padding-top:6px">${L('Zusammenfassung von Claude aus Hadith, al-Wahidi und Ibn Kathir.', 'Summary by Claude from the hadith, al-Wahidi and Ibn Kathir.')}</p>`);
-      } catch (e) { out.textContent = trError(e); }
-    };
   }
 }
 const ST = { w: ['Von den meisten Gelehrten als Abrogation anerkannt', 'Accepted as abrogation by most scholars'], s: ['Unter Gelehrten umstritten: Viele sehen keinen Widerspruch oder nur eine Einschränkung', 'Disputed among scholars: many see no conflict, or only a restriction'], x: ['Schwache Ansicht, von at-Tabari und anderen zurückgewiesen', 'Weak view, rejected by at-Tabari and others'] };
@@ -125,9 +121,8 @@ export async function versePage(m, s, a, tab) {
   <div class="tabs"><div role="tablist">${Object.entries(TABS).map(([k, t]) => `<button role="tab" data-t="${k}" aria-selected="${k === tab}">${L(t[0], t[1])}${cnt[k] ? ` <span style="color:var(--red)">${cnt[k]}</span>` : ''}</button>`).join('')}</div></div><div class="wrap" id="tb" style="padding-top:0"></div>`;
   $('#pl', m)?.addEventListener('click', e => play(s, a, e.currentTarget)); $('#lu', m)?.addEventListener('click', () => loopSheet(s, a, a)); $('#rc', m)?.addEventListener('change', e => { stopAudio(); S.set.rec = e.target.value; save(); });
   const german = () => { const o = ownOf(v), mine = o && S.set.tr !== 'be', d = $('#vde', m);
-    d.innerHTML = `<p lang="de">${esc(deOf(v))}</p><p class="by">${mine ? L('Eigene Übersetzung von Claude', 'Own translation by Claude') : 'Bubenheim & Elyas'}</p><button class="link" id="vt">${mine ? L('Fassung von Bubenheim & Elyas', 'Show Bubenheim & Elyas') : o ? L('Eigene Übersetzung zeigen', 'Show own translation') : L('Mit Kontext neu übersetzen', 'Translate anew with context')}</button>`;
-    $('#vt', d).onclick = async e => { if (o) { S.set.tr = mine ? 'be' : 'cl'; save(); return german(); } const b = e.currentTarget; b.disabled = true; b.textContent = L('Claude übersetzt …', 'Claude is translating …');
-      try { await makeOwn(s, [a]); S.set.tr = 'cl'; save(); german(); } catch (x) { if (x?.code !== "handoff") console.error(x); toast(trError(x)); german(); } }; };
+    d.innerHTML = `<p lang="de">${esc(deOf(v))}</p><p class="by">${mine ? L('Eigene Übersetzung von Claude', 'Own translation by Claude') : 'Bubenheim & Elyas'}</p>${o ? `<button class="link" id="vt">${mine ? L('Fassung von Bubenheim & Elyas', 'Show Bubenheim & Elyas') : L('Eigene Übersetzung zeigen', 'Show own translation')}</button>` : ''}`;
+    $('#vt', d)?.addEventListener('click', () => { S.set.tr = mine ? 'be' : 'cl'; save(); german(); }); };
   german();
   const show = async k => { S.set.tab = k; save(); $$('[data-t]', m).forEach(b => b.setAttribute('aria-selected', b.dataset.t === k)); const t = $('#tb', m), d = document.createElement('div'); t.replaceChildren(d); d.innerHTML = wait(); try { await TABS[k][2](d, s, a, v); } catch (e) { console.error(e); d.innerHTML = fail(); } };
   $$('[data-t]', m).forEach(b => b.onclick = () => show(b.dataset.t)); await show(tab);

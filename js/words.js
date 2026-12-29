@@ -1,5 +1,5 @@
 // Word by word, tajweed colours, word sheet with root and grammar.
-import { S, L, $, $$, esc, META, range, json, sName, surah, explain, trError } from './core.js';
+import { S, L, $, $$, esc, META, range, json, sName, surah } from './core.js';
 import { sheet, wait, fail } from './ui.js';
 
 /* ---------- tajweed ---------- */
@@ -58,9 +58,7 @@ export function wordSheet(v, W, t, i) {
   ${S.set.lang === 'de' && !x[1] ? `<p class="note" style="text-align:center">${L('Für diesen Dschuz liegt die Wortbedeutung bisher auf Englisch vor.', '')}</p>` : ''}
   <dl class="dl">${x[2] ? `<dt>${L('Wurzel', 'Root')}</dt><dd lang="ar" dir="rtl">${esc([...x[2]].join(' '))}</dd>` : ''}${x[3] ? `<dt>${L('Grundform', 'Lemma')}</dt><dd lang="ar" dir="rtl">${esc(x[3])}</dd>` : ''}<dt>${L('Grammatik', 'Grammar')}</dt><dd>${esc(grammar(x[4]))}</dd></dl>
   ${rules.length ? `<h3>Tadschwid</h3><ul class="rules">${rules.map(r => `<li><b class="${T[r][0]}">${L(T[r][1], T[r][2])}</b> ${L(T[r][3], T[r][4])}</li>`).join('')}</ul>` : ''}
-  <button class="btn soft" id="wx">${L('Wort im Zusammenhang erklären', 'Explain the word in context')}</button><div id="wo" style="white-space:pre-line"></div>${x[2] ? `<div id="wr"><button class="link">${L('Wo die Wurzel noch vorkommt', 'Other verses with this root')}</button></div>` : ''}`, L('Wort', 'Word'));
-  $('#wx', m).onclick = async e => { const b = e.currentTarget, o = $('#wo', m); b.disabled = true; o.textContent = L('Claude erklärt …', 'Claude is explaining …');
-    try { await explain(`Erkläre ein Wort aus dem Koran für Lernende. Antworte auf ${L('Deutsch', 'Englisch')}, höchstens 80 Wörter, ohne Überschriften und ohne Markdown. Nenne zuerst die treffende Bedeutung an dieser Stelle, dann die Grundbedeutung der Wurzel und warum das Wort hier passt.\nVers ${v.s}:${v.a}: ${v.u}\nWort: ${v.u.slice(...c)} (englische Glosse: ${x[0]}; Wurzel: ${x[2] || 'keine'}; Grundform: ${x[3]})\nKurz-Tafsir: ${v.m || ''}`, y => o.textContent = y); b.remove(); } catch (er) { o.textContent = trError(er); b.disabled = false; } };
+  ${x[2] ? `<div id="wr"><button class="link">${L('Wo die Wurzel noch vorkommt', 'Other verses with this root')}</button></div>` : ''}`, L('Wort', 'Word'));
   const r = $('#wr button', m); if (r) r.onclick = async () => { const d = $('#wr', m); d.innerHTML = wait(); try { const l = (await json('data/roots.json'))[x[2]] || []; let n = 0;
     const more = () => { n += 40; d.innerHTML = `<h3>${L(`${l.length} Verse mit dieser Wurzel`, `${l.length} verses with this root`)}</h3><p class="refs">${l.slice(0, n).map(k => `<a href="#vers-${k.replace(':', '-')}">${k}</a>`).join(' ')}</p>${l.length > n ? `<button class="link">${L('Mehr zeigen', 'Show more')}</button>` : ''}`; const b = $('button', d); if (b) b.onclick = more; }; more(); } catch { d.innerHTML = fail(); } };
 }
