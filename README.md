@@ -11,6 +11,12 @@ Koran-App zum Lesen, Verstehen und Auswendiglernen, auf Deutsch und Englisch. St
 - `js/pwa.js`, `sw.js` Installation und Offline-Betrieb. Bei Änderungen in `data/` oder `fonts/` die Nummer von `DATA` in beiden Dateien erhöhen.
 - `data/` JSON, mit gzip gepackt (außer `meta.json`)
 
+## Khatt, die Kalligrafie-App
+Eigenständige App im Ordner `kalligrafie/`, erreichbar unter `/kalligrafie/`. Setzt arabischen Text automatisch in Formen oder lässt frei zeichnen.
+- `js/text.js` Schriften, Umrisse mit HarfBuzz, Dehnung · `js/kufi.js` Buchstaben des Quadrat-Kufi · `js/shapes.js` Formen · `js/layout.js` Anordnung · `js/paint.js` Farben, PNG und SVG · `js/app.js` Oberfläche
+- `js/previews.js` enthält das Wort خط in jeder Schrift; bei einer neuen Schrift dort ergänzen. Neue Schriften zusätzlich in `STYLES` und in `sw.js` eintragen.
+- Schriften und Lizenzen: `kalligrafie/fonts/LIZENZEN.md`
+
 ## Quellen
 - Korantext und Schriften: König-Fahd-Komplex, Medina. Übersetzungen: Frank Bubenheim und Nadeem Elyas, Saheeh International. Der ganze Koran zusätzlich in eigener Übersetzung von Claude, nicht von Gelehrten geprüft.
 - Tafsire und Hadithe werden in der App automatisch mit dem freien Google-Übersetzer übersetzt (inoffizielle Schnittstelle, ohne Schlüssel)
