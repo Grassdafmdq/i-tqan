@@ -34,6 +34,8 @@ export class Feld {
   zeig(n, an) { this.e.querySelector(`[data-a=${n}]`).hidden = !an; }
   buehne() { if (!this.b) { this.b = new Buehne(this.h); this.b.onTitle = t => { this.e.querySelector('header span').textContent = t || this.o.titel; }; } this.zeig('voll', true); return this.b; }
   stopp() { this.lauf?.stopp(); }
+  /** nur Ausgabe zeigen, ohne zu starten */
+  text(s) { this.lp.hidden = true; this.k.neu(); this.k.e.hidden = false; this.k.aus(s); }
   weg() { this.lauf?.stopp(true); this.b?.weg(); this.r?.weg(); this.b = this.r = null; }
   web(html) { if (!this.r) { this.r = new Rahmen(this.h, { onLog: (s, a) => { this.k.e.hidden = false; this.k.aus(a === 'error' ? `\x02${s}\n\x03` : a === 'warn' ? `\x04${s}\n\x03` : s + '\n'); }, onFehler: (s, z) => this.fehler(s, z), onGeh: d => this.geh?.(d) }); this.r.passe(this.schmal ? 390 : this.o.breite || 900); this.zeig('voll', true); this.zeig('handy', !this.e.classList.contains('voll')); } return this.r.zeige(html); }
   fehler(text, zeile, extra) { this.o.onFehler?.({ text, zeile, erkl: erklaere(text, this.o.lang === 'web' || this.r ? 'web' : this.o.lang), ...extra }); }
