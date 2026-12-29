@@ -121,7 +121,7 @@ export const versesTotal = 6236;
 
 /* ---------- own translation: shipped as v.cl or in data/cl/<juz>.json ---------- */
 const OWN = new Map();
-const CL = [['28', 58, 66], ['27-2', 51, 57], ['s46-50', 46, 50], ['s41-45', 41, 45]]; // [file, first surah, last surah]
+const CL = [['28', 58, 66], ['27-2', 51, 57], ['s46-50', 46, 50], ['s41-45', 41, 45], ['s39-40', 39, 40]]; // [file, first surah, last surah]
 export async function loadOwn(s) {
   if (s === 1 || s > 66 || OWN.has(s)) return; let o = {};
   try { o = JSON.parse(localStorage.getItem('itqan-own-' + s)) || {}; } catch {}
