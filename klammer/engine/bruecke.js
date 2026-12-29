@@ -12,9 +12,9 @@ export class Bruecke {
     if (this.i) { this.i[S.EVR] = this.i[S.EVW]; }
   }
   write(s, err) {
-    this.out += s; if (this.test) { if (this.out.length > 400000) throw new Halt(); return; }
+    this.out += s; if (this.test) { if (this.out.length > (this.out.startsWith('P3') ? 9e6 : 400000)) throw new Halt(); return; }
     this.buf += (err ? '\x02' + s + '\x03' : s); const t = performance.now(); if (t - this.lastFlush > 40 || this.buf.length > 4000) this.flush();
-    if (this.out.length > 3e6) { this.flush(); postMessage({ t: 'zuviel' }); throw new Halt(); }
+    if (this.out.length > 9e6) { this.flush(); postMessage({ t: 'zuviel' }); throw new Halt(); }
   }
   flush() { if (this.buf) { postMessage({ t: 'out', s: this.buf }); this.buf = ''; } this.lastFlush = performance.now(); }
   ms() { return this.test ? this.now : performance.now() - this.t0; }
