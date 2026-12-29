@@ -1,13 +1,18 @@
 // Setzt Wörter in Formen. Ergebnis: { pieces:[{id,d,x0,x1,y0,y1,em}], deco:[{d,k}], shape:'pfad' }, alles in 1000 × 1000.
-import { shapeWord, styleOf, pull, pulls, slots, strip } from './text.js';
-import { formOf, flat, moon, wave, poly, ell } from './shapes.js';
+import { shapeWord, styleOf, pull, pulls, slots, strip, comps } from './text.js';
+import { formOf, flat, moon, wave, arch, poly, ell } from './shapes.js';
 import { kufiWord, outline } from './kufi.js';
 
 export function rng(seed) { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), F = v => v.toFixed(1);
 
 /** bend every contour of a word with f(x, y) -> [X, Y] */
+let SPLIT = false;
 function warp(w, f, id, em) {
+  const p = bend(w, f, id, em); if (SPLIT && w.adv !== undefined) { const c = comps(w); if (c.length > 1) p.parts = c.map((cs, i) => bend({ cs }, f, id + '.' + i, em)); } return p;
+}
+const loose = list => list.flatMap(p => p.parts || p);
+function bend(w, f, id, em) {
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, d = '';
   const P = (x, y) => { const p = f(x, y); if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; return F(p[0]) + ' ' + F(p[1]); };
   for (const c of w.cs) { d += 'M' + P(...c.s); for (const q of c.c) d += 'C' + P(q[0], q[1]) + ' ' + P(q[2], q[3]) + ' ' + P(q[4], q[5]); d += 'Z'; }
@@ -98,7 +103,7 @@ function rows(style, words, polys, o, rnd) {
   });
   if (!o.mirror) return out;
   const half = []; for (let y = g.a; y <= g.b; y += 4) half.push([g.l(y) + g.w(y), y]); o.sym = poly([...half, ...half.slice().reverse().map(([x, y]) => [1000 - x, y])]);
-  return [...out, ...out.map((p, i) => { const d = p.d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) => F(1000 - x) + ' ' + y); return { ...p, d, x0: 1000 - p.x1, x1: 1000 - p.x0, id: 5000 + i }; })];
+  const half2 = loose(out); return [...half2, ...half2.map((p, i) => { const d = p.d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) => F(1000 - x) + ' ' + y); return { ...p, d, x0: 1000 - p.x1, x1: 1000 - p.x0, id: 'm' + p.id }; })];
 }
 
 // ---------- bands ----------
@@ -113,10 +118,47 @@ function band(style, words, s, o, rnd) {
 
 // ---------- free line ----------
 function free(style, words, o, rnd) {
+  if (o.rise) return stairs(style, words, o, rnd);
   const W = words.map((s, id) => ({ s, id })), n = o.lines ? Math.min(o.lines, W.length) : 1, nat = W.map(t => shapeWord(style, t.s).adv + styleOf(style).space), b = breaks(nat, Array(n).fill(1));
   let ls = b.cut.map(([a, z]) => build(style, W.slice(a, z))); const kash = o.kash ?? .5, m = Math.max(...ls.map(l => l.W)); ls = ls.map(l => stretch(style, l, l.a * (n > 1 ? m / l.W : 1) * (1 + kash * .7), rnd));
   const M = Math.max(...ls.map(l => l.W)), sum = ls.reduce((a, l) => a + l.H * 1.04, 0), s = Math.min(900 / M, 860 / sum); let y = 500 - sum * s / 2; const out = [];
   for (const l of ls) { for (const { w, x, t } of l.items) out.push(warp(w, (X, Y) => [500 + (X + x - (l.x0 + l.x1) / 2) * s, y + (Y - l.y0) * s], t.id, s)); y += l.H * 1.04 * s; } return out;
+}
+
+/** every word one step higher than the one before, tucked under its neighbour */
+function stairs(style, words, o, rnd) {
+  const kash = o.kash ?? .5, sp = -.25, L = words.map((s, id) => ({ id, w: shapeWord(style, pull(s, Math.round(kash * 3 * (.5 + rnd())))) })).filter(t => t.w.cs.length); let x = 0, y = 0; const up = Math.max(o.rise, L.reduce((a, t) => a + t.w.adv, 0) / L.length * .5); for (const t of L) { x -= t.w.adv; t.x = x; t.y = y; x -= sp; y -= up * (.75 + rnd() * .5); }
+  return settle(L);
+}
+/** scale and centre freely placed words: 0.9 of the sheet, or the given radius */
+function settle(L) {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const { w, x, y } of L) { x0 = Math.min(x0, x + w.x0); x1 = Math.max(x1, x + w.x1); y0 = Math.min(y0, y + w.y0); y1 = Math.max(y1, y + w.y1); }
+  const s = Math.min(900 / (x1 - x0), 900 / (y1 - y0)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; return L.map(({ w, x, y, id }) => warp(w, (a, b) => [500 + (a + x - cx) * s, 500 + (b + y - cy) * s], id, s));
+}
+
+// ---------- istif: whole words, one pen width, pushed together like the stones of a wall ----------
+function istif(style, words, o, rnd) {
+  const [ax, ay, pw] = o.it, kash = o.kash ?? .5, base = words.map((s, id) => ({ s, id })).filter(t => shapeWord(style, t.s).cs.length); if (!base.length) return { pieces: [] };
+  const G = 200, C = G / 2, best = { v: -1 }, runs = o.quick ? 4 : base.length > 14 ? 5 : base.length > 7 ? 14 : 30, t0 = performance.now(), norm = (x, y) => ((Math.abs(x) / ax) ** pw + (Math.abs(y) / ay) ** pw) ** (1 / pw), masks = new Map();
+  const ink = (s, q) => { const k = s + '|' + q.toFixed(2); if (masks.has(k)) return masks.get(k); const w = shapeWord(style, s), mx = (w.x0 + w.x1) / 2, my = (w.y0 + w.y1) / 2, d = bend(w, (x, y) => [500 + (x - mx) * q * U, 500 + (y - my) * q * U], 0, 1).d, p = new Path2D(d), m = raster(c => { c.fill(p); c.lineWidth = 9; c.stroke(p); }), pts = []; for (let i = 0; i < m.length; i++) if (m[i]) pts.push((i % N) - N / 2, Math.floor(i / N) - N / 2); for (let i = 0; i < Math.min(80, pts.length / 2); i++) { const j = Math.floor(rnd() * pts.length / 2); [pts[2 * i], pts[2 * j]] = [pts[2 * j], pts[2 * i]]; [pts[2 * i + 1], pts[2 * j + 1]] = [pts[2 * j + 1], pts[2 * i + 1]]; } const r = { w, mx, my, pts }; masks.set(k, r); return r; };
+  for (let run = 0; run < runs && (performance.now() - t0 < 600 || !run); run++) {
+    const T = base.map(t => ({ ...t, s: pull(t.s, rnd() < .25 + kash * .5 ? Math.round(rnd() * (1 + kash * 5)) : 0) })), W = T.map(t => shapeWord(style, t.s)), area = W.reduce((a, w) => a + (w.x1 - w.x0) * (w.y1 - w.y0), 0), R = Math.sqrt(area * .8 / (4 * ax * ay)), wide = Math.max(...W.map(w => w.x1 - w.x0));
+    const q = Math.min(62 / (R * Math.max(ax, ay)), 150 / wide), rows = o.lines ? Math.min(o.lines, T.length) : Math.max(1, Math.min(T.length, Math.round(Math.sqrt(T.length * ay / ax * 1.5) + (rnd() - .5) * 1.8)));
+    const cut = breaks(W.map(w => w.adv + .1), Array(rows).fill(1)).cut, H = R * ay * q, B = R * ax * q, goal = [], line = []; cut.forEach(([a, z], i) => { const y = rows === 1 ? 0 : (-.72 + 1.44 * i / (rows - 1)) * H, sum = W.slice(a, z).reduce((p, w) => p + w.adv, 0); let x = sum / 2; for (let k = a; k < z; k++) { line[k] = i; goal[k] = [Math.max(-B, Math.min(B, (x - W[k].adv / 2) * q)), y]; x -= W[k].adv; } });
+    const used = new Uint8Array(G * G), put = [], free = (p, X, Y) => { for (let i = 0; i < p.length; i += 2) { const x = p[i] + X, y = p[i + 1] + Y; if (x < 0 || y < 0 || x >= G || y >= G || used[y * G + x]) return false; } return true; }, stamp = (p, X, Y, v) => { for (let i = 0; i < p.length; i += 2) { const x = p[i] + X, y = p[i + 1] + Y; if (v) used[y * G + x]++; else used[y * G + x]--; } };
+    const seat = (k, m) => { // the free place that keeps the outline tight; reading order is a hard rule: lines from top to bottom, words from right to left
+      const p = m.pts, n = Math.min(60, p.length / 2), g = goal[k]; let hit, hv = 1e9; const step = 3, look = (x0, x1, y0, y1, st) => { for (let Y = y0; Y <= y1; Y += st) for (let X = x0; X <= x1; X += st) {
+        let v = .011 * Math.hypot(X - C - g[0], (Y - C - g[1]) * 1.25); if (v >= hv) continue; let wrong = 0; for (const o of put) { const d = o.k < k ? 1 : -1, dx = (o.X - X) * d, dy = (Y - o.Y) * d; if (line[o.k] !== line[k] ? dy < .4 * q * Math.abs(line[o.k] - line[k]) : dx < .2 * q + .15 * (W[o.k].x1 - W[o.k].x0 + W[k].x1 - W[k].x0) * q || Math.abs(dy) > .62 * q) { wrong = 1; break; } } if (wrong) continue;
+        let a = 0, mx = 0; for (let i = 0; i < n; i++) { const r = norm(p[2 * i] + X - C, p[2 * i + 1] + Y - C) / (R * q); a += r * r; if (r > mx) mx = r; } v += a / n * .7 + mx * .9; if (v < hv && free(p, X, Y)) { hv = v; hit = [X, Y]; } } };
+      look(C - 80, C + 80, C - 80, C + 80, step); if (hit) look(hit[0] - 2, hit[0] + 2, hit[1] - 2, hit[1] + 2, 1); return hit; };
+    let bad = 0; const M = T.map(t => ink(t.s, q)); for (let k = 0; k < T.length && !bad; k++) { const h = seat(k, M[k]); if (!h) { bad = 1; break; } stamp(M[k].pts, ...h, 1); put.push({ k, X: h[0], Y: h[1] }); } if (bad) continue;
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < put.length; i++) { const e = put[i]; stamp(M[e.k].pts, e.X, e.Y, 0); put.splice(i, 1); const h = seat(e.k, M[e.k]) || [e.X, e.Y]; put.splice(i, 0, { k: e.k, X: h[0], Y: h[1] }); stamp(M[e.k].pts, ...h, 1); }
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, cells = 0; for (const e of put) { const p = M[e.k].pts; cells += p.length / 2; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i] + e.X); x1 = Math.max(x1, p[i] + e.X); y0 = Math.min(y0, p[i + 1] + e.Y); y1 = Math.max(y1, p[i + 1] + e.Y); } }
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; let mx = 0; for (const e of put) { const p = M[e.k].pts; for (let i = 0; i < p.length; i += 2) mx = Math.max(mx, norm(p[i] + e.X - cx, p[i + 1] + e.Y - cy)); } const v = cells / (mx * mx) * (.94 + rnd() * .12); if (v > best.v) Object.assign(best, { v, put, M, T, q, cx, cy, mx });
+  }
+  if (best.v < 0) return { pieces: free(style, words, { ...o, rise: 0, lines: Math.max(1, Math.round(Math.sqrt(base.length * ay / ax * 1.4))) }, rnd) };
+  const S = 432 / Math.max(ax, ay) / best.mx, pieces = best.put.map(e => { const m = best.M[e.k], s = S * best.q; return warp(m.w, (x, y) => [500 + (x - m.mx) * s + (e.X - best.cx) * S, 500 + (y - m.my) * s + (e.Y - best.cy) * S], best.T[e.k].id, s); }); pieces.sort((a, b) => a.id - b.id);
+  const rr = 432 / Math.max(ax, ay) * 1.02, shape = pw > 4 ? poly([[500 - ax * rr, 500 - ay * rr], [500 + ax * rr, 500 - ay * rr], [500 + ax * rr, 500 + ay * rr], [500 - ax * rr, 500 + ay * rr]]) : poly(ell(500, 500, ax * rr, ay * rr)); return { pieces, shape };
 }
 
 // ---------- circles ----------
@@ -270,10 +312,17 @@ function tughra(style, words, o, rnd) {
 }
 
 // ---------- fill the gaps with small marks ----------
-function marks(sc, d, style, rnd) {
+/** neutral filler signs of the old masters; they carry no vowel, so the reading stays the same */
+export const SIGNS = {
+  tirfil: r => nib([[-r * .9, -r * .7], [-r * .5, -r * .1], [-r * .1, r * .6], [r * .1, r * .1], [r * .35, -r * .5], [r, -r]], r * .5, 35),
+  welle: r => nib([[-r * 1.3, r * .1], [-r * .8, -r * .35], [-r * .2, -r * .05], [r * .4, r * .3], [r * .9, r * .1], [r * 1.3, -r * .35]], r * .5, 60),
+  haken: r => nib([[-r * .5, -r * .8], [-r * .75, -r * .1], [-r * .3, r * .55], [r * .35, r * .45], [r * .8, -r * .15]], r * .45, 50),
+};
+function marks(sc, d, style, rnd, kind) {
   const S = d && new Path2D(d), m = raster(c => { if (S) c.fill(S); else c.fillRect(0, 0, 1000, 1000); c.globalCompositeOperation = 'destination-out'; for (const p of [...sc.pieces, ...sc.deco]) c.fill(new Path2D(p.d)); }), D = dist(m), out = [], sq = style === 'quadrat', em = sc.pieces.map(p => p.em).sort((a, b) => a - b)[sc.pieces.length >> 1] || 100, cap = clamp(em * .075, 5, 26);
   const c = []; for (let i = 0; i < D.length; i++) if (D[i] * U > cap * 1.45) c.push(i); c.sort((a, b) => D[b] - D[a]); const put = [];
-  for (const i of c) { const x = (i % N + .5) * U, y = (Math.floor(i / N) + .5) * U, r = Math.min(cap, D[i] * U * .52); if (put.length > 45) break; if (put.some(q => Math.hypot(q[0] - x, q[1] - y) < cap * 6.6)) continue; put.push([x, y]); const big = D[i] * U > cap * 4;
+  for (const i of c) { const x = (i % N + .5) * U, y = (Math.floor(i / N) + .5) * U, r = Math.min(cap, D[i] * U * .52); if (put.length > (kind === 'zeichen' ? 22 : 45)) break; if (put.some(q => Math.hypot(q[0] - x, q[1] - y) < cap * (kind === 'zeichen' ? 9 : 6.6))) continue; put.push([x, y]); const big = D[i] * U > cap * 4;
+    if (kind === 'zeichen' && !sq) { const n = Object.keys(SIGNS), f = SIGNS[n[Math.floor(rnd() * n.length)]](r * 1.5); out.push({ k: 'orn', d: f.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, a, b) => F(+a + x) + ' ' + F(+b + y)) }); continue; }
     out.push({ k: 'orn', d: sq ? `M${F(x - r)} ${F(y - r)}L${F(x + r)} ${F(y - r)}L${F(x + r)} ${F(y + r)}L${F(x - r)} ${F(y + r)}Z` : big ? flower(x, y, cap * 2.1, 6 + 2 * Math.floor(rnd() * 2)) : nib([[x, y]], r * 1.8, 0) }); }
   return out;
 }
@@ -282,16 +331,16 @@ export const COMPS = [['auto', 'Automatisch'], ['rows', 'Zeilen'], ['mirror', 'G
 /** state -> scene */
 export function compose(st) {
   const f = formOf(st.form), rnd = rng(st.seed || 1), words = (st.marks ? st.text.replace(/ـ/g, '') : strip(st.text)).split(/\s+/).filter(w => /[\u0620-\u06d3]/.test(w)).slice(0, 80), empty = { pieces: [], deco: [], shape: '' }; if (!words.length) return empty;
-  const o = { lines: st.lines || 0, kash: st.kash, gap: 7, dense: st.dense ?? .5, fill: st.fill }, style = st.style; let sc, shape = f.d;
+  SPLIT = false; const o = { quick: st.quick, rise: f.rise, it: f.it, lines: st.lines || 0, kash: st.kash, gap: 7, dense: st.dense ?? .5, fill: st.fill }, style = st.style; let sc, shape = f.d; SPLIT = !!st.split;
   if (f.id === 'eigen') { if (!st.custom) return empty; shape = poly(st.custom); }
-  const fitn = f.fit, area = !['free', 'ring', 'rosette', 'tughra', 'block'].includes(fitn), c = area && st.comp !== 'auto' ? st.comp : fitn;
-  if (f.arc || f.wave) { const s = f.arc ? moon(f.arc) : wave(); shape = s.d; if (c === 'strip' || c === 'rows' || c === 'mirror') sc = { pieces: band(style, words, s, o, rnd), deco: [] }; }
+  const fitn = f.fit, area = !['free', 'ring', 'rosette', 'tughra', 'block', 'istif'].includes(fitn), c = area && st.comp !== 'auto' ? st.comp : fitn;
+  if (f.arc || f.wave || f.bow) { const s = f.arc ? moon(f.arc) : f.bow ? arch(f.bow) : wave(); shape = s.d; if (c === 'strip' || c === 'rows' || c === 'mirror') sc = { pieces: band(style, words, s, o, rnd), deco: [] }; }
   if (!sc) {
-    if (c === 'free') sc = { pieces: free(style, words, o, rnd), deco: [] }; else if (c === 'ring') sc = ring(style, words, o, rnd); else if (c === 'rosette') sc = rosette(style, words, o, rnd); else if (c === 'tughra') sc = tughra(style, words, o, rnd);
+    if (c === 'istif') { sc = istif(style, words, o, rnd); sc.deco = []; } else if (c === 'free') sc = { pieces: free(style, words, o, rnd), deco: [] }; else if (c === 'ring') sc = ring(style, words, o, rnd); else if (c === 'rosette') sc = rosette(style, words, o, rnd); else if (c === 'tughra') sc = tughra(style, words, o, rnd);
     else if (c === 'block') sc = style === 'quadrat' ? block(words, o, rnd) : { pieces: rows(style, words, flat(shape), o, rnd), deco: [{ k: 'frame', d: 'M60 60L940 60L940 940L60 940ZM78 78L78 922L922 922L922 78Z' }], shape: 'M44 44L956 44L956 956L44 956Z' };
     else if (c === 'pack') sc = { pieces: pack(style, words, shape, o, rnd), deco: [] }; else if (c === 'line') sc = { pieces: lines(style, words, shape, o, rnd), deco: [] };
     else { const q = { ...o, mirror: c === 'mirror' }; sc = { pieces: rows(style, words, flat(shape), q, rnd), deco: [], shape: q.sym }; }
   }
-  sc.shape = sc.shape || (area ? shape : fitn === 'ring' || fitn === 'rosette' ? poly(ell(500, 500, 474, 474)) : ''); if (st.fill && c !== 'free' && c !== 'tughra' && !sc.grid) sc.deco.push(...marks(sc, area || sc.shape ? sc.shape : null, style, rnd));
+  sc.pieces = loose(sc.pieces); SPLIT = false; sc.shape = sc.shape || (area ? shape : fitn === 'ring' || fitn === 'rosette' ? poly(ell(500, 500, 474, 474)) : ''); if (st.fill && st.fill !== 'none' && c !== 'free' && c !== 'tughra' && !sc.grid) sc.deco.push(...marks(sc, area || sc.shape ? sc.shape : null, style, rnd, st.fill));
   sc.area = area; return sc;
 }

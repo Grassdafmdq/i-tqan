@@ -25,6 +25,7 @@ export async function loadFont(id) {
   const r = await fetch(new URL(`../fonts/${id}.ttf`, import.meta.url)); if (!r.ok) throw new Error('Schrift ' + id + ' fehlt');
   addFont(id, await r.arrayBuffer());
 }
+export const hasFont = id => id === 'quadrat' || !!fonts[id];
 export function addFont(id, buf) {
   const face = new hb.Face(new hb.Blob(buf)), font = new hb.Font(face), s = styleOf(id); if (s.wght) font.setVariations([new hb.Variation('wght', s.wght)]);
   fonts[id] = { font, upem: face.upem, glyph: new Map() };
@@ -74,6 +75,14 @@ export function shapeWord(style, word) {
   for (const c of cs) { see(...c.s); for (const q of c.c) see(q[4], q[5]); }
   if (x0 > x1) x0 = x1 = y0 = y1 = 0;
   const r = { adv, cs, x0, x1, y0, y1, ok: ok && cs.length > 0 }; if (cache.size > 4000) cache.clear(); cache.set(key, r); return r;
+}
+
+/** groups of contours that hang together: joined letters, single dots, single vowel signs */
+export function comps(w) {
+  if (w.comps) return w.comps; const n = w.cs.length, P = w.cs.map(c => [c.s, ...c.c.map(q => [q[4], q[5]])]), B = P.map(p => { const x = p.map(q => q[0]), y = p.map(q => q[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; }), up = [...Array(n).keys()], root = i => up[i] === i ? i : (up[i] = root(up[i]));
+  const inside = ([x, y], p) => { let o = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) o = !o; return o; }, E = .004;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { if (root(i) === root(j)) continue; const a = B[i], b = B[j]; if (a[0] > b[2] + E || b[0] > a[2] + E || a[1] > b[3] + E || b[1] > a[3] + E) continue; if (P[i].some(q => inside(q, P[j])) || P[j].some(q => inside(q, P[i])) || P[i].some(q => P[j].some(k => Math.hypot(q[0] - k[0], q[1] - k[1]) < .012))) up[root(j)] = root(i); }
+  const m = new Map(); for (let i = 0; i < n; i++) (m.get(root(i)) || m.set(root(i), []).get(root(i))).push(w.cs[i]); return w.comps = [...m.values()];
 }
 
 const MARK = /[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06dc\u06df-\u06e8\u06ea-\u06ed]/, NOJOIN = new Set('اأإآٱدذرزوؤةىءژڑڈے');

@@ -12,8 +12,9 @@ Koran-App zum Lesen, Verstehen und Auswendiglernen, auf Deutsch und Englisch. St
 - `data/` JSON, mit gzip gepackt (außer `meta.json`)
 
 ## Khatt, die Kalligrafie-App
-Eigenständige App im Ordner `kalligrafie/`: **https://grassdafmdq.github.io/i-tqan/kalligrafie/** (auf dem Handy öffnen und „Zum Home-Bildschirm“ oder „App installieren“). Setzt arabischen Text automatisch in Formen oder lässt frei zeichnen.
-- `js/text.js` Schriften, Umrisse mit HarfBuzz, Dehnung · `js/kufi.js` Buchstaben des Quadrat-Kufi · `js/shapes.js` Formen · `js/layout.js` Anordnung · `js/paint.js` Farben, PNG und SVG · `js/app.js` Oberfläche
+Eigenständige App im Ordner `kalligrafie/`. Gestaltet arabische Kalligrafien aus Ebenen: Text, Rahmen, Ornamente, Bilder und Federstriche. Startet mit fertigen Vorlagen, speichert als PNG und SVG.
+- `js/text.js` Schriften, Umrisse mit HarfBuzz, Dehnung · `js/kufi.js` Buchstaben des Quadrat-Kufi · `js/shapes.js` Formen · `js/layout.js` Anordnung, darunter Istif · `js/ornaments.js` Rahmen, Motive, Zeichen, Muster · `js/paint.js` Farben und Federstriche · `js/doc.js` Ebenen, Effekte, Ausgabe als Canvas und SVG · `js/templates.js` Vorlagen · `js/app.js` Oberfläche
+- Neue Dateien in `js/` auch in `sw.js` eintragen und dort `V` erhöhen, sonst fehlen sie ohne Internet.
 - `js/previews.js` enthält das Wort خط in jeder Schrift; bei einer neuen Schrift dort ergänzen. Neue Schriften zusätzlich in `STYLES` und in `sw.js` eintragen.
 - Schriften und Lizenzen: `kalligrafie/fonts/LIZENZEN.md`
 - Icon: das Wort خط in den unveränderten Buchstaben von Aref Ruqaa (arabischer Teil von dem Kalligrafen Abdullah Aref, OFL), nur eingefärbt. Kein KI-Bild.
