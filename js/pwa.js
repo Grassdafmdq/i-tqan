@@ -2,7 +2,7 @@
 import { S, L, $, esc, META, save, restore, sName, surah, json } from './core.js';
 import { ic, toast, sheet, closeSheet } from './ui.js';
 import { rec, timed, verseUrl, surahUrl } from './reciters.js';
-import { EXACT, wordFile } from './mark.js';
+import { EXACT, wordFile, letterFile } from './mark.js';
 
 const AUDIO = 'itqan-audio', DATA = 'itqan-data-1'; let ask;
 export const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -21,12 +21,12 @@ export async function hasOffline(s) { if (!window.caches) return false; const c 
 export async function saveOffline(s, on) {
   navigator.storage?.persist?.().catch(() => {}); const c = await caches.open(AUDIO), r = rec(S.set.rec), l = urls(r, s); let n = 0, i = 0;
   if (timed(r)) await json('data/timing.json');
-  if (EXACT.includes(r[0])) await json(wordFile(r[0]));
+  if (EXACT.includes(r[0])) await Promise.all([json(wordFile(r[0])), json(letterFile)]);
   const work = async () => { while (i < l.length) { const u = l[i++]; if (!await c.match(u)) { const x = await fetch(u); if (!x.ok) throw Error(x.status); await c.put(u, x); } on(++n / l.length); } };
   await Promise.all(Array.from({ length: Math.min(5, l.length) }, work));
 }
 /* ---------- section in the settings ---------- */
-const allData = () => ['data/roots.json', 'data/timing.json', ...EXACT.map(wordFile), ...Object.entries(META.chunks).flatMap(([k, v]) => v.map((_, i) => `data/${k}/${i}.json`))].map(p => p + '.gz');
+const allData = () => ['data/roots.json', 'data/timing.json', ...EXACT.map(wordFile), letterFile, ...Object.entries(META.chunks).flatMap(([k, v]) => v.map((_, i) => `data/${k}/${i}.json`))].map(p => p + '.gz');
 export const appSection = () => `<section><h2>${L('App auf diesem Gerät', 'App on this device')}</h2><div class="appbox">
   ${installed() ? '' : `<button class="btn red" id="pin">${L('Als App installieren', 'Install as an app')}</button>`}
   <button class="btn soft" id="pall">${L('Alle Tafsire und Hadithe offline speichern (44 MB)', 'Save all tafsir and hadith offline (44 MB)')}</button>

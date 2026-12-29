@@ -174,5 +174,7 @@ a.row.pl{grid-template-columns:minmax(0,1fr) auto;min-height:44px;padding:6px 0}
 @media(min-width:821px){.tools .chips{flex-wrap:wrap;overflow:visible;padding-bottom:0}}
 .appbox{display:flex;flex-wrap:wrap;gap:12px}.steps{margin:0;padding-left:24px;display:grid;gap:12px}
 nav{padding-top:max(20px,env(safe-area-inset-top))}@media(max-width:820px){nav{padding-top:6px}}
-::highlight(word){background-color:#19b5b1;color:#04211f}
-.wbw button.said{background:#19b5b1;color:#04211f}.wbw button.said *{color:#04211f}
+/* the letters fill with colour while they are recited */
+.kon{position:relative;color:color-mix(in srgb,currentColor 40%,transparent)}.kon>span:not(.kfill):not(.vnum){opacity:.4}
+.kfill{position:absolute;inset:0;padding:inherit;color:light-dark(#0b8f8c,#2ee6d6);clip-path:inset(0 0 100% 0);pointer-events:none;user-select:none;-webkit-user-select:none}
+.kfill span{color:inherit}.kfill .vnum{visibility:hidden}.vhero .kfill{color:#2ee6d6}
