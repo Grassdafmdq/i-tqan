@@ -13,7 +13,7 @@ export class Bruecke {
   }
   /** Die ersten Ausgaben gehen sofort raus, erst bei einer Flut wird gebündelt. */
   write(s, err) {
-    this.out += s; if (this.test) { if (this.out.length > (this.out.startsWith('P3') ? 9e6 : 400000)) throw new Halt(); return; }
+    this.out += s; if (this.test) { if (this.out.length > 400000) { this.bild ??= this.out.startsWith('P3'); if (!this.bild || this.out.length > 9e6) throw new Halt(); } return; } // startsWith nur einmal, sonst wird es bei großen Bildern zäh
     this.buf += (err ? '\x02' + s + '\x03' : s); const t = performance.now(); this.frei = Math.min(60, this.frei + (t - this.lastW) * .06); this.lastW = t; if (this.frei >= 1 || t - this.lastFlush > 40 || this.buf.length > 4000) { this.frei--; this.flush(); }
     if (this.out.length > 9e6) { this.flush(); postMessage({ t: 'zuviel' }); throw new Halt(); }
   }

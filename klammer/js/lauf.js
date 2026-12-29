@@ -30,7 +30,7 @@ export async function starte(o, ui) {
   return h;
 }
 /** stiller Testlauf mit Zeitgrenze */
-export function teste(o, ms = 12000) {
+export function teste(o, ms = o.scen || o.anfragen ? 25000 : 12000) { // Spiele dürfen auf langsamen Handys länger brauchen
   return nacheinander(async () => {
     aktiv?.stopp(true); const msg = { src: o.src, test: true, inputs: o.inputs || [], scen: o.scen, asserts: o.asserts, anfragen: o.anfragen, schritte: o.schritte, welt: o.welt, echo: o.echo };
     if (o.lang === 'cpp') { const b = await baue(o.src); if (!b.module) return { out: '', err: b.log, bau: true, frames: [] }; return new Promise(ja => { const w = cpplauf({ ...msg, module: b.module }, d => { if (d.t === 'ende') { clearTimeout(t); ja({ ...d, log: b.log }); } }); const t = setTimeout(() => { w.terminate(); ja({ out: '', err: 'Zeit', zeit: true, frames: [] }); }, ms); }); }

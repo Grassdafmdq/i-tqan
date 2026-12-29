@@ -22,7 +22,7 @@ export async function pruefe(lv, src, { schnell = false } = {}) {
   if (text) {
     const f = faelle.length ? faelle : [[]]; const aus = !regeln.some(r => r[0] === 'egal');
     for (let i = 0; i < f.length; i++) {
-      const e = await teste({ ...basis, inputs: f[i], asserts: i || l === 'cpp' ? [] : asserts }); lauf ??= e; if (e.err) { lauf = e; add('Programm läuft ohne Fehler', false, ''); return { R: [R.at(-1), ...R.slice(0, -1)], lauf }; }
+      const e = await teste({ ...basis, inputs: f[i], asserts: i || l === 'cpp' ? [] : asserts }, lv.art === 'bild' ? 45000 : undefined); /* Bilder berechnen dauert */ lauf ??= e; if (e.err) { lauf = e; add('Programm läuft ohne Fehler', false, ''); return { R: [R.at(-1), ...R.slice(0, -1)], lauf }; }
       if (aus && lv.aus) { const ist = glatt(e.out), soll = glatt(lv.aus[i] ?? ''); add(faelle.length ? `Eingabe ${f[i].join(', ')}` : 'Die Ausgabe stimmt', ist === soll, ist === soll ? '' : unterschied(ist, soll)); }
       if (!i) for (const [a, m] of regeln) if (a.startsWith('enthaelt ')) add(m || 'Ausgabe enthält ' + a.slice(9), re(a.slice(9)).test(e.out));
       if (!i && e.asserts) { const lab = regeln.filter(r => r[0].startsWith('test ')); e.asserts.forEach(([a, ok, info], j) => add(lab[j][1] || a, ok, info ? `Bekommen: ${info}` : '')); }

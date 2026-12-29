@@ -8,7 +8,7 @@ addEventListener('message',async e=>{if(!e.data||!e.data.pruef)return;const r=[]
 const haken = m => HAKEN.replace('__MERK__', () => JSON.stringify(m || {}).replace(/</g, '\\u003c'));
 export function seite(html, merk) { const HAKEN = haken(merk); const k = /<head[^>]*>/i.exec(html); if (k) return html.slice(0, k.index + k[0].length) + HAKEN + html.slice(k.index + k[0].length); const d = /^\s*<!doctype[^>]*>/i.exec(html), h = /<html[^>]*>/i.exec(html); const p = h ? h.index + h[0].length : d ? d[0].length : 0; return html.slice(0, p) + HAKEN + html.slice(p); }
 // Der Rahmen hat keine eigene Herkunft und darf nichts nachladen, darum kommen die Beispielfotos (foto/…) direkt mit hinein.
-const fotos = {}; const holeFoto = n => fotos[n] ??= fetch(new URL('../' + n, import.meta.url)).then(r => r.ok ? r.blob() : null).then(b => b && new Promise(f => { const l = new FileReader(); l.onload = () => f(l.result); l.readAsDataURL(b); })).catch(() => { delete fotos[n]; return null; });
+const fotos = {}; const holeFoto = n => fotos[n] ??= fetch(new URL('../' + n, import.meta.url)).then(async r => !r.ok ? null : n.endsWith('.json') ? new Blob([await mitFotos(await r.text())], { type: 'application/json' }) : r.blob()).then(b => b && new Promise(f => { const l = new FileReader(); l.onload = () => f(l.result); l.readAsDataURL(b); })).catch(() => { delete fotos[n]; return null; });
 async function mitFotos(html) { const R = /foto\/[\w-]+\.(?:webp|json)/g, d = {}; for (const n of new Set(html.match(R) || [])) d[n] = await holeFoto(n); return html.replace(R, n => d[n] || n); }
 const zeilenHaken = HAKEN.split('\n').length - 1;
 export class Rahmen {
